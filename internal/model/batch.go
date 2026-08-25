@@ -7,10 +7,11 @@ import (
 )
 
 const (
-	BatchStatusPending = "pending"
-	BatchStatusRunning = "running"
-	BatchStatusDone    = "done"
-	BatchStatusFailed  = "failed"
+	BatchStatusPending   = "pending"
+	BatchStatusRunning   = "running"
+	BatchStatusDone      = "done"
+	BatchStatusFailed    = "failed"
+	BatchStatusCancelled = "cancelled"
 )
 
 type Batch struct {
@@ -53,17 +54,20 @@ func (x *Batch) Validate() error {
 
 func BatchValidStatus(s string) bool {
 	switch s {
-	case BatchStatusPending, BatchStatusRunning, BatchStatusDone, BatchStatusFailed:
+	case BatchStatusPending, BatchStatusRunning, BatchStatusDone, BatchStatusFailed, BatchStatusCancelled:
 		return true
 	default:
 		return false
 	}
 }
 
+// batchTransitions 描述允许的状态流转。cancelled 视为终态之一，
+// 与 failed 一致允许从 cancelled 重新切回 running 以便重试。
 var batchTransitions = map[string]map[string]bool{
-	BatchStatusPending: {BatchStatusRunning: true, BatchStatusFailed: true},
-	BatchStatusRunning: {BatchStatusDone: true, BatchStatusFailed: true},
-	BatchStatusFailed:  {BatchStatusRunning: true},
+	BatchStatusPending:   {BatchStatusRunning: true, BatchStatusFailed: true, BatchStatusCancelled: true},
+	BatchStatusRunning:   {BatchStatusDone: true, BatchStatusFailed: true, BatchStatusCancelled: true},
+	BatchStatusFailed:    {BatchStatusRunning: true},
+	BatchStatusCancelled: {BatchStatusRunning: true},
 }
 
 func BatchCanTransition(from, to string) bool {
