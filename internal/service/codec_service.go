@@ -57,18 +57,20 @@ func (s *Service) UpdateCodec(id string, input model.Codec) (*model.Codec, error
 	if err != nil {
 		return nil, err
 	}
-	exist.Name = input.Name
-	exist.Algorithm = input.Algorithm
-	exist.Version = input.Version
-	exist.Description = input.Description
-	if err := exist.Validate(); err != nil {
+	// 在独立副本上组装新值，校验或冲突失败时不会污染原始记录。
+	updated := *exist
+	updated.Name = input.Name
+	updated.Algorithm = input.Algorithm
+	updated.Version = input.Version
+	updated.Description = input.Description
+	if err := updated.Validate(); err != nil {
 		return nil, err
 	}
-	exist.UpdatedAt = time.Now()
-	if err := s.store.UpdateCodec(exist); err != nil {
+	updated.UpdatedAt = time.Now()
+	if err := s.store.UpdateCodec(&updated); err != nil {
 		return nil, err
 	}
-	return exist, nil
+	return &updated, nil
 }
 
 func (s *Service) DeleteCodec(id string) error {
