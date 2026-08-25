@@ -57,18 +57,20 @@ func (s *Service) UpdateSchema(id string, input model.Schema) (*model.Schema, er
 	if err != nil {
 		return nil, err
 	}
-	exist.Name = input.Name
-	exist.Description = input.Description
-	exist.Content = input.Content
-	exist.Version = input.Version
-	if err := exist.Validate(); err != nil {
+	// 在副本上应用更新，避免在保存被拒绝时改动到存储中的原对象。
+	updated := *exist
+	updated.Name = input.Name
+	updated.Description = input.Description
+	updated.Content = input.Content
+	updated.Version = input.Version
+	if err := updated.Validate(); err != nil {
 		return nil, err
 	}
-	exist.UpdatedAt = time.Now()
-	if err := s.store.UpdateSchema(exist); err != nil {
+	updated.UpdatedAt = time.Now()
+	if err := s.store.UpdateSchema(&updated); err != nil {
 		return nil, err
 	}
-	return exist, nil
+	return &updated, nil
 }
 
 func (s *Service) DeleteSchema(id string) error {

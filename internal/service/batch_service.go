@@ -60,21 +60,23 @@ func (s *Service) UpdateBatch(id string, input model.Batch) (*model.Batch, error
 	if err != nil {
 		return nil, err
 	}
-	exist.Name = input.Name
-	exist.CodecID = input.CodecID
-	exist.TotalCount = input.TotalCount
-	exist.DoneCount = input.DoneCount
-	if err := exist.Validate(); err != nil {
+	// 在副本上应用更新，避免在保存被拒绝时改动到存储中的原对象。
+	updated := *exist
+	updated.Name = input.Name
+	updated.CodecID = input.CodecID
+	updated.TotalCount = input.TotalCount
+	updated.DoneCount = input.DoneCount
+	if err := updated.Validate(); err != nil {
 		return nil, err
 	}
 	if _, err := s.store.GetCodec(input.CodecID); err != nil {
 		return nil, model.NewValidationError("codec_id", "关联的编码器不存在")
 	}
-	exist.UpdatedAt = time.Now()
-	if err := s.store.UpdateBatch(exist); err != nil {
+	updated.UpdatedAt = time.Now()
+	if err := s.store.UpdateBatch(&updated); err != nil {
 		return nil, err
 	}
-	return exist, nil
+	return &updated, nil
 }
 
 func (s *Service) DeleteBatch(id string) error {
